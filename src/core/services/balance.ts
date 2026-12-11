@@ -141,7 +141,8 @@ export async function getERC20Balance(
  * @param ownerAddressOrEns Owner address or ENS name
  * @param tokenId Token ID to check
  * @param network Network name or chain ID
- * @returns True if the address owns the NFT
+ * @returns True if the address owns the NFT, false if a different owner is returned
+ * @throws If address resolution or the ownerOf contract read fails
  */
 export async function isNFTOwner(
   tokenAddressOrEns: string,
@@ -153,19 +154,16 @@ export async function isNFTOwner(
   const tokenAddress = await resolveAddress(tokenAddressOrEns, network);
   const ownerAddress = await resolveAddress(ownerAddressOrEns, network);
   
-  try {
-    const actualOwner = await readContract({
-      address: tokenAddress,
-      abi: erc721Abi,
-      functionName: 'ownerOf',
-      args: [tokenId]
-    }, network) as Address;
-    
-    return actualOwner.toLowerCase() === ownerAddress.toLowerCase();
-  } catch (error: any) {
-    console.error(`Error checking NFT ownership: ${error.message}`);
-    return false;
-  }
+  // Only a successful ownerOf response can establish whether the address owns the NFT.
+  // Let RPC and contract errors propagate to the tool/resource error handlers.
+  const actualOwner = await readContract({
+    address: tokenAddress,
+    abi: erc721Abi,
+    functionName: 'ownerOf',
+    args: [tokenId]
+  }, network) as Address;
+
+  return actualOwner.toLowerCase() === ownerAddress.toLowerCase();
 }
 
 /**
